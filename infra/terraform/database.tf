@@ -48,6 +48,12 @@ resource "azurerm_postgresql_flexible_server" "main" {
   tags = local.tags
 
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
+
+  # Ignore zone changes - let Azure manage zone assignment during HA transitions
+  # This prevents "zone can only be changed when exchanged with standby_availability_zone" errors
+  lifecycle {
+    ignore_changes = [zone]
+  }
 }
 
 # Default database
