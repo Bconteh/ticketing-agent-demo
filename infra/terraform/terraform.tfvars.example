@@ -28,7 +28,7 @@ agent_subnet_prefix      = "10.0.2.0/24"
 # PostgreSQL Configuration
 # ==============================================================================
 
-postgres_version         = "17"
+postgres_version         = "16"
 postgres_admin_username  = "postgres_admin"
 postgres_database_name   = "ticketing_agent"
 postgres_sku             = "B_Standard_B1ms"  # B_Standard_B1ms, B_Standard_B2s, D2s_v3, etc.
