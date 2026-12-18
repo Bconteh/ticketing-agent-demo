@@ -63,9 +63,13 @@ enable_row_level_security   = true  # Data isolation per user
 # ==============================================================================
 
 # Azure AD object IDs of administrators (replace with your object IDs)
+# NOTE: These must be User or Group object IDs, NOT service principal object IDs
 admin_object_ids = [
-  "00000000-0000-0000-0000-000000000000"  # Your Azure AD user object ID
+  "00000000-0000-0000-0000-000000000000"  # Your Azure AD user object ID (get with: az ad signed-in-user show --query id -o tsv)
 ]
+
+# If admin_object_ids contains service principal object IDs, disable admin role assignments
+enable_admin_keyvault_access = true
 
 # ==============================================================================
 # Tags (applied to all resources)

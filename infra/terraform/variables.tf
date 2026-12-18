@@ -222,6 +222,12 @@ variable "admin_object_ids" {
   }
 }
 
+variable "enable_admin_keyvault_access" {
+  description = "Enable admin role assignments to Key Vault and PostgreSQL (disable if admin_object_ids contains service principals)"
+  type        = bool
+  default     = true
+}
+
 variable "enable_row_level_security" {
   description = "Enable row-level security for user data isolation"
   type        = bool

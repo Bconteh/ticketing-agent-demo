@@ -33,14 +33,14 @@ resource "azurerm_application_insights" "main" {
 # Availability test to monitor agent endpoint (configure URL after deployment)
 resource "azurerm_application_insights_web_test" "agent_health" {
   name                    = "${local.resource_name_prefix}-agent-health"
-  location                = azurerm_resource_group.main.location
+  location                = "East US"  # Web Test locations are limited; use nearest supported location
   resource_group_name     = azurerm_resource_group.main.name
   application_insights_id = azurerm_application_insights.main.id
   kind                    = "ping"
   frequency               = 300
   timeout                 = 60
   enabled                 = true
-  geo_locations           = [var.location]
+  geo_locations           = ["us-va-ash-azr"]  # Ashburn, Virginia
 
   configuration = <<XML
 <WebTest>
@@ -69,10 +69,10 @@ resource "azurerm_monitor_metric_alert" "high_error_rate" {
 
   criteria {
     metric_namespace = "Microsoft.Insights/components"
-    metric_name      = "failedRequestsPercentage"
-    aggregation      = "Average"
+    metric_name      = "requests/failed"
+    aggregation      = "Count"
     operator         = "GreaterThan"
-    threshold        = 5
+    threshold        = 10  # More than 10 failed requests in 5 min
   }
 
   tags = local.tags
@@ -90,10 +90,10 @@ resource "azurerm_monitor_metric_alert" "slow_responses" {
 
   criteria {
     metric_namespace = "Microsoft.Insights/components"
-    metric_name      = "responseTime"
+    metric_name      = "requests/duration"
     aggregation      = "Average"
     operator         = "GreaterThan"
-    threshold        = 2000 # 2 seconds in ms
+    threshold        = 2000  # 2 seconds in ms
   }
 
   tags = local.tags

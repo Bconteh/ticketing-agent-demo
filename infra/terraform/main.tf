@@ -131,6 +131,14 @@ resource "azurerm_subnet" "database" {
     "Microsoft.Sql",
     "Microsoft.KeyVault",
   ]
+
+  delegation {
+    name = "fs"
+    service_delegation {
+      name    = "Microsoft.DBforPostgreSQL/flexibleServers"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+    }
+  }
 }
 
 # Agent Subnet

@@ -166,8 +166,12 @@ resource "azurerm_role_assignment" "agent_minimal" {
 # ==============================================================================
 
 # Give admin access to Key Vault for setup
+# NOTE: Only Users or Groups can be assigned roles. Service principals cannot be assigned
+# the Key Vault Administrator role. If admin_object_ids contains service principal IDs,
+# disable this by setting enable_admin_keyvault_access = false in terraform.tfvars
+
 resource "azurerm_role_assignment" "admin_keyvault_admin" {
-  for_each = toset(var.admin_object_ids)
+  for_each = var.enable_admin_keyvault_access ? toset(var.admin_object_ids) : toset([])
 
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Administrator"
@@ -175,8 +179,9 @@ resource "azurerm_role_assignment" "admin_keyvault_admin" {
 }
 
 # Admin access to database server (for initial setup)
+# NOTE: Same limitation—only Users or Groups can be assigned roles
 resource "azurerm_role_assignment" "admin_postgres_admin" {
-  for_each = toset(var.admin_object_ids)
+  for_each = var.enable_admin_keyvault_access ? toset(var.admin_object_ids) : toset([])
 
   scope                = azurerm_postgresql_flexible_server.main.id
   role_definition_name = "Owner"
