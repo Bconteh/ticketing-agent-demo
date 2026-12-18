@@ -66,8 +66,6 @@ resource "azurerm_monitor_diagnostic_setting" "keyvault_audit" {
   metric {
     category = "AllMetrics"
   }
-
-  tags = local.tags
 }
 
 # ==============================================================================

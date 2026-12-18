@@ -27,12 +27,12 @@ resource "azurerm_application_insights" "main" {
 }
 
 # ==============================================================================
-# Application Insights Sampling (reduce costs, filter sensitive data)
+# Application Insights Web Tests (Availability Monitoring)
 # ==============================================================================
 
-# Sample 10% of requests in production (saves costs)
-resource "azurerm_application_insights_web_test" "sampling" {
-  name                    = "${local.resource_name_prefix}-sampling"
+# Availability test to monitor agent endpoint (configure URL after deployment)
+resource "azurerm_application_insights_web_test" "agent_health" {
+  name                    = "${local.resource_name_prefix}-agent-health"
   location                = azurerm_resource_group.main.location
   resource_group_name     = azurerm_resource_group.main.name
   application_insights_id = azurerm_application_insights.main.id
@@ -40,8 +40,15 @@ resource "azurerm_application_insights_web_test" "sampling" {
   frequency               = 300
   timeout                 = 60
   enabled                 = true
+  geo_locations           = [var.location]
 
-  geo_locations = [var.location]
+  configuration = <<XML
+<WebTest>
+  <Items>
+    <Request Method="GET" Url="https://localhost:8088" />
+  </Items>
+</WebTest>
+XML
 
   tags = local.tags
 }

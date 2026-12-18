@@ -12,19 +12,17 @@ resource "azurerm_postgresql_flexible_server" "main" {
   sku_name   = var.postgres_sku
 
   # Backups and retention
-  backup_retention_days              = var.backup_retention_days
-  geo_redundant_backup_enabled       = var.geo_redundant_backup
-  backup_before_first_backup_enabled = false
+  backup_retention_days        = var.backup_retention_days
+  geo_redundant_backup_enabled = var.geo_redundant_backup
 
   # High availability (not available on B_Standard tier)
-  high_availability_enabled = var.environment == "prod" && !contains(["B_Standard_B1ms", "B_Standard_B2s"], var.postgres_sku) ? true : false
+  high_availability {
+    mode = var.environment == "prod" && !contains(["B_Standard_B1ms", "B_Standard_B2s"], var.postgres_sku) ? "ZoneRedundant" : "Disabled"
+  }
 
   # Network security
   delegated_subnet_id = azurerm_subnet.database.id
   private_dns_zone_id = azurerm_private_dns_zone.postgres.id
-
-  # Security
-  ssl_enforce_enabled = var.enforce_ssl
 
   # Azure AD authentication enabled for managed identity
   authentication {
@@ -81,9 +79,10 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ag
 
   server_name         = azurerm_postgresql_flexible_server.main.name
   resource_group_name = azurerm_resource_group.main.name
-  login               = azurerm_user_assigned_identity.agent.name
+  principal_name      = azurerm_user_assigned_identity.agent.name
   object_id           = azurerm_user_assigned_identity.agent.principal_id
   principal_type      = "ServicePrincipal"
+  tenant_id           = data.azurerm_client_config.current.tenant_id
 }
 
 # Register agent's service principal as a PostgreSQL user (if enabled)
@@ -93,9 +92,10 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ag
 
   server_name         = azurerm_postgresql_flexible_server.main.name
   resource_group_name = azurerm_resource_group.main.name
-  login               = "agent-service-principal"
+  principal_name      = azuread_service_principal.agent[0].display_name
   object_id           = azuread_service_principal.agent[0].object_id
   principal_type      = "ServicePrincipal"
+  tenant_id           = data.azurerm_client_config.current.tenant_id
 }
 
 # Private Endpoint for PostgreSQL
@@ -163,8 +163,6 @@ resource "azurerm_monitor_diagnostic_setting" "postgres" {
   metric {
     category = "AllMetrics"
   }
-
-  tags = local.tags
 }
 
 # ==============================================================================

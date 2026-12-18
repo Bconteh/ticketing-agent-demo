@@ -12,15 +12,13 @@ resource "azurerm_key_vault" "main" {
   sku_name                    = var.keyvault_sku
   tenant_id                   = data.azurerm_client_config.current.tenant_id
 
-  network_rules {
+  network_acls {
     default_action             = "Deny"
     bypass                     = "AzureServices"
     virtual_network_subnet_ids = [azurerm_subnet.agent.id]
   }
 
   tags = local.tags
-
-  depends_on = [azurerm_role_assignment.admin_keyvault_admin]
 }
 
 # Key Vault Access Policy for current user (Terraform execution)
