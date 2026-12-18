@@ -15,17 +15,14 @@ resource "azurerm_postgresql_flexible_server" "main" {
   backup_retention_days        = var.backup_retention_days
   geo_redundant_backup_enabled = var.geo_redundant_backup
 
-  # Availability zone
-  # For zone-redundant HA in production, also configure standby zone
-  zone = "1"  # Primary zone
-  
   # High availability (only for production with compatible SKU)
   # B_Standard tier does not support HA
+  # Note: zone configuration is handled automatically when HA is enabled
   dynamic "high_availability" {
     for_each = var.environment == "prod" && !contains(["B_Standard_B1ms", "B_Standard_B2s"], var.postgres_sku) ? [1] : []
     content {
       mode                      = "ZoneRedundant"
-      standby_availability_zone = "2"  # Standby in different zone
+      standby_availability_zone = "2"
     }
   }
 
