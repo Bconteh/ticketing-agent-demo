@@ -222,3 +222,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .azure
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+!terraform.tfvars.example

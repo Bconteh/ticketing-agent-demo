@@ -92,253 +92,307 @@ This guide supports two authentication methods:
    az account show
    ```
 
-## Step 3: Initialize Terraform Backend
+## Step 3: Initialize Terraform
 
-For production environments, use a remote backend for state management:
+Terraform is now configured to use **local state by default** for development (zero setup needed).
+
+**For Local Development (Recommended for Quick Start):**
 
 ```bash
-bash ../scripts/init.sh dev
-```
-
-This script will:
-- Create a resource group for state storage
-- Create a storage account for Terraform state
-- Configure versioning and soft delete for backup/recovery
-- Initialize the Terraform backend
-
-For development, you can use local state:
-```bash
+# Just run terraform init - no backend configuration needed!
 terraform init
 ```
 
-## Step 4: Plan Infrastructure Deployment
+This creates a local `terraform.tfstate` file in the current directory. Perfect for:
+- Individual developers
+- Testing and prototyping
+- Learning Terraform
 
-Review what Terraform will create:
-
-```bash
-bash ../scripts/plan.sh dev
+**Add to .gitignore (already done):**
+```
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
 ```
 
-This command will:
-1. Initialize Terraform (if not already done)
-2. Validate the configuration
-3. Generate a plan showing all resources
-4. Display a summary of changes (creates/updates/deletes)
-5. Save the plan to `terraform.plan`
+---
 
-**Review the output carefully.** Make sure the resources match your expectations.
+## Step 4: Plan and Deploy
 
-## Step 5: Apply Infrastructure Deployment
+1. Validate your configuration:
+   ```bash
+   terraform validate
+   ```
 
-Deploy the infrastructure:
+2. See what will be created:
+   ```bash
+   terraform plan -out=tfplan
+   ```
+
+3. Review the plan and apply:
+   ```bash
+   terraform apply tfplan
+   ```
+
+---
+
+## Step 5: Retrieve Outputs
+
+After successful deployment, get the connection information:
 
 ```bash
-bash ../scripts/apply.sh dev terraform.plan
+# See all outputs
+terraform output
+
+# See specific output
+terraform output postgres_host
+terraform output agent_identity_client_id
 ```
 
-This command will:
-1. Display the plan summary again
-2. Ask for confirmation (additional confirmation for production)
-3. Create all resources in Azure
-4. Display the outputs (endpoint URLs, connection strings, etc.)
-5. Save outputs to `.terraform.outputs.env`
+---
 
-**This step creates real Azure resources and will incur costs.**
+## (Optional) Step 6: Switch to Remote Backend for Team/CI-CD
 
-Deployment typically takes 10-20 minutes. You can monitor progress in the Azure Portal.
+If you're working as a team or setting up CI/CD, switch to remote state in Azure Storage:
 
-## Step 6: Initialize Database Schema
+**A. Create the remote state storage account:**
+```bash
+# Go back to the root infra directory
+cd ..
+
+# Create storage account for Terraform state
+bash scripts/init.sh dev
+```
+
+This creates:
+- Resource group: `rg-terraform-state`
+- Storage account: `stterraformstate<randomsuffix>`
+- Container: `tfstate`
+
+**B. Migrate your local state to remote:**
+```bash
+cd terraform
+
+# Get the storage account name
+STORAGE_ACCOUNT=$(az storage account list --resource-group "rg-terraform-state" --query "[0].name" -o tsv)
+
+# Initialize with remote backend (this will ask to migrate your state)
+terraform init -backend-config="key=terraform.tfstate" \
+               -backend-config="container_name=tfstate" \
+               -backend-config="storage_account_name=$STORAGE_ACCOUNT" \
+               -backend-config="resource_group_name=rg-terraform-state"
+
+# Answer "yes" when asked if you want to copy existing state to new backend
+# Your local terraform.tfstate will be uploaded to Azure Storage
+```
+
+**C. Verify migration was successful:**
+```bash
+# This should still work
+terraform state list
+
+# Your state is now in Azure Storage!
+# Local terraform.tfstate is no longer used (you can delete it)
+```
+
+**D. For subsequent team members or CI/CD:**
+```bash
+# They just need the same terraform init command
+terraform init -backend-config="key=terraform.tfstate" \
+               -backend-config="container_name=tfstate" \
+               -backend-config="storage_account_name=$STORAGE_ACCOUNT" \
+               -backend-config="resource_group_name=rg-terraform-state"
+```
+
+---
+
+---
+
+## Step 6: (Optional) Deploy Infrastructure Using Scripts
+
+If you prefer using deployment scripts instead of running Terraform commands directly:
+
+```bash
+cd infra
+
+# Plan the deployment
+bash scripts/plan.sh dev
+
+# Review the output, then apply
+bash scripts/apply.sh dev
+```
+
+The scripts provide:
+- Validation checks
+- Better error messages
+- Automatic plan file management
+- Confirmation prompts for safety
+
+---
+
+## Step 7: Initialize Database Schema
 
 After infrastructure is deployed, initialize the database:
 
 ```bash
-# Source the Terraform outputs
-source .terraform.outputs.env
+cd infra/terraform
 
-# Or manually set connection details
+# Retrieve connection details
 POSTGRES_HOST=$(terraform output -raw postgres_host)
-POSTGRES_PORT=5432
 POSTGRES_DATABASE=$(terraform output -raw postgres_database)
-POSTGRES_USER=postgres_admin
+KEYVAULT_NAME=$(terraform output -raw keyvault_name)
 AGENT_IDENTITY=$(terraform output -raw postgres_agent_username)
 
-# Retrieve the admin password from Key Vault
-KEYVAULT_NAME=$(terraform output -raw keyvault_name)
+# Retrieve admin password from Key Vault
 POSTGRES_PASSWORD=$(az keyvault secret show \
   --vault-name "$KEYVAULT_NAME" \
   --name "postgres-admin-password" \
   --query value -o tsv)
 
-# Connect and initialize schema (using admin credentials)
+# Apply the schema
 psql -h "$POSTGRES_HOST" \
-     -U "$POSTGRES_USER" \
+     -U "postgres_admin" \
      -d "$POSTGRES_DATABASE" \
      -f ../scripts/db-schema.sql
-
-# Grant permissions to agent's managed identity
-AGENT_IDENTITY=$(terraform output -raw postgres_agent_username)
-psql -h "$POSTGRES_HOST" \
-     -U "$POSTGRES_USER" \
-     -d "$POSTGRES_DATABASE" \
-     -c "GRANT USAGE ON SCHEMA public TO \"${AGENT_IDENTITY}\";"
-psql -h "$POSTGRES_HOST" \
-     -U "$POSTGRES_USER" \
-     -d "$POSTGRES_DATABASE" \
-     -c "GRANT SELECT ON runs, agent_execution_log, approval_records, memory, audit_log, tool_execution_log TO \"${AGENT_IDENTITY}\";"
-
-# Verify tables were created
-psql -h "$POSTGRES_HOST" \
-     -U "$POSTGRES_USER" \
-     -d "$POSTGRES_DATABASE" \
-     -c "\dt"
 ```
 
-**Important:** The agent connects to PostgreSQL using Azure AD managed identity, not a password. The managed identity is automatically registered as a PostgreSQL user by Terraform.
+**Important:** The agent connects using Azure AD managed identity (no password needed).
 
-
-## Step 7: Retrieve Sensitive Configuration
-
-Get values to configure the hosted agent:
-
-```bash
-# Display all outputs
-terraform output
-
-# Get specific values
-KEYVAULT_URL=$(terraform output -raw keyvault_url)
-POSTGRES_HOST=$(terraform output -raw postgres_host)
-APPINSIGHTS_KEY=$(terraform output -raw appinsights_instrumentation_key)
-AGENT_CLIENT_ID=$(terraform output -raw agent_identity_client_id)
-```
-
-Store these securely for Foundry configuration.
+---
 
 ## Step 8: Configure Foundry Hosted Agent
 
-Using the values from Step 7, configure your Foundry hosted agent:
-
-1. Set environment variables in Foundry deployment:
-   ```
-   AZURE_TENANT_ID=<from terraform output>
-   AZURE_CLIENT_ID=<agent_identity_client_id>
-   AZURE_KEYVAULT_URL=<keyvault_url>
-   POSTGRES_HOST=<postgres_host>
-   POSTGRES_PORT=5432
-   POSTGRES_DATABASE=<postgres_database>
-   POSTGRES_USER=<postgres_agent_username>  # Managed identity name
-   POSTGRES_SSL_MODE=require
-   POSTGRES_SSLMODE=require
-   APPINSIGHTS_INSTRUMENTATIONKEY=<appinsights_key>
-   ENVIRONMENT=dev
-   ```
-   
-   **Note:** No `POSTGRES_PASSWORD` needed - agent authenticates using Azure AD managed identity.
-
-2. Configure agent to use managed identity token:
-   - The agent's managed identity is automatically configured by Azure
-   - PostgreSQL will accept Azure AD tokens for authentication
-   - Application code should obtain token via Azure SDK and use in connection string
-
-3. Inject agent into the VNet:
-   ```bash
-   agent_subnet_id=$(terraform output -raw agent_subnet_id)
-   # Use in Foundry configuration
-   ```
-
-4. Register agent with Foundry and deploy
-
-## Verifying Deployment
-
-After deployment, verify everything is working:
+Using Terraform outputs, configure your Foundry hosted agent:
 
 ```bash
-# Check resources were created
+# Get all outputs
+terraform output
+
+# Or retrieve specific values
+terraform output agent_env_vars
+terraform output agent_identity_client_id
+terraform output keyvault_url
+```
+
+Set these environment variables in your Foundry deployment:
+```
+AZURE_TENANT_ID=<tenant-id>
+AZURE_CLIENT_ID=<agent-identity-client-id or service-principal-id>
+AZURE_KEYVAULT_URL=<keyvault-url>
+POSTGRES_HOST=<postgres-host>
+POSTGRES_DATABASE=<postgres-database>
+POSTGRES_USER=<postgres-username>
+POSTGRES_PORT=5432
+POSTGRES_SSLMODE=require
+APPINSIGHTS_INSTRUMENTATIONKEY=<instrumentation-key>
+ENVIRONMENT=dev
+```
+
+---
+
+## Step 9: Verify Deployment
+
+Check that everything was created successfully:
+
+```bash
+# List all created resources
 az resource list --resource-group rg-ticketing-agent-dev --output table
 
-# Test database connectivity
-psql -h $POSTGRES_HOST -U app_user -d ticketing_agent -c "SELECT 1"
-
-# View infrastructure costs
-az billing subscription list
-
-# Monitor logs and metrics
-az monitor metrics list --resource /subscriptions/<id>/resourceGroups/rg-ticketing-agent-dev
+# Test PostgreSQL connectivity
+psql -h $(terraform output -raw postgres_host) \
+     -U app_user \
+     -d ticketing_agent \
+     -c "\dt"
 ```
+
+---
 
 ## Troubleshooting
 
-### Terraform errors during plan or apply
+### "terraform init" asks for backend config
+
+**Solution:** You're using the remote backend. Use the local backend:
 
 ```bash
-# Enable debug logging
-export TF_LOG=DEBUG
-terraform apply
-
-# Validate configuration
-terraform validate
-
-# Format check
-terraform fmt -recursive
+# Edit backend.tf and uncomment the local backend block
+# Then run:
+terraform init
 ```
 
-### Database connection fails
+### "Cannot authenticate to Azure"
+
+**Solution:** Ensure you're logged in:
 
 ```bash
-# Check firewall rules
+az login
+az account show
+```
+
+### "PSQL connection refused"
+
+**Solution:** Check network connectivity:
+
+```bash
+# Verify firewall rules
 az postgres flexible-server firewall-rule list \
   --resource-group rg-ticketing-agent-dev \
   --server-name <server-name>
 
-# Check network security groups
-az network nsg rule list \
-  --resource-group rg-ticketing-agent-dev \
-  --nsg-name <nsg-name>
+# Check agent can reach database
+# (from within agent's subnet)
 ```
 
-### Key Vault access denied
+### "Key Vault access denied"
+
+**Solution:** Verify role assignment:
 
 ```bash
-# Verify RBAC role assignment
-az role assignment list \
-  --scope /subscriptions/<id>/resourceGroups/rg-ticketing-agent-dev \
-  --query "[?principalName=='<principal-id>']"
+# Check if managed identity has access
+az role assignment list --scope <keyvault-id>
 
-# Grant access to Key Vault
+# Grant access if needed
 az role assignment create \
   --role "Key Vault Secrets User" \
   --assignee <principal-id> \
   --scope <keyvault-id>
 ```
 
+---
+
 ## Cleanup
 
-To remove all resources and avoid ongoing charges:
+To remove all resources and avoid charges:
 
 ```bash
 # Plan destruction
-bash ../scripts/destroy.sh dev
+cd infra
+bash scripts/destroy.sh dev
 
-# Fully remove resource group (if cleanup script didn't)
-az group delete --name rg-ticketing-agent-dev --yes
+# Or manually
+cd terraform
+terraform destroy
 ```
 
-**Warning: This action is irreversible. Ensure you have backups of important data.**
+**Warning: This is irreversible. Ensure you have backups.**
+
+---
 
 ## Next Steps
 
 After successful deployment:
 
-1. **Configure CI/CD**: Set up GitHub Actions or Azure Pipelines to auto-deploy on code changes
-2. **Set up monitoring**: Configure alerts in Application Insights for failures/timeouts
-3. **Enable backups**: Verify PostgreSQL backup configuration
-4. **User setup**: Add users to Azure AD groups (support-agents, ticket-reviewers, admins)
-5. **Test workflows**: Deploy the agent and test end-to-end ticket processing
-6. **Document**: Create runbooks for common operational tasks
+1. Configure CI/CD (GitHub Actions, Azure Pipelines)
+2. Set up monitoring and alerts
+3. Add users to Azure AD groups
+4. Deploy and test the agent
+5. Document operational runbooks
 
 ## References
 
 - [Terraform Documentation](https://www.terraform.io/docs)
-- [Azure Provider for Terraform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
-- [Azure CLI Reference](https://docs.microsoft.com/en-us/cli/azure/reference-index)
+- [Azure Provider](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
+- [Azure CLI](https://docs.microsoft.com/en-us/cli/azure/reference-index)
 - [PostgreSQL Flexible Server](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/)
 - [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/)
+
