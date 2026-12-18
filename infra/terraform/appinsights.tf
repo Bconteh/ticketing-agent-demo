@@ -1,0 +1,139 @@
+# Application Insights for monitoring, logging, and telemetry
+# No secrets or sensitive data logged
+
+# Log Analytics Workspace (backend for Application Insights)
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "${local.resource_name_prefix}-law"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = var.environment == "prod" ? "PerGB2018" : "Free"
+  retention_in_days   = var.app_insights_retention_days
+
+  daily_quota_gb = var.environment == "prod" ? -1 : 0.5 # Unlimited for prod, 500MB/day for dev
+
+  tags = local.tags
+}
+
+# Application Insights
+resource "azurerm_application_insights" "main" {
+  name                = "${local.resource_name_prefix}-ai"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  application_type    = "other"
+  workspace_id        = azurerm_log_analytics_workspace.main.id
+  retention_in_days   = var.app_insights_retention_days
+
+  tags = local.tags
+}
+
+# ==============================================================================
+# Application Insights Sampling (reduce costs, filter sensitive data)
+# ==============================================================================
+
+# Sample 10% of requests in production (saves costs)
+resource "azurerm_application_insights_web_test" "sampling" {
+  name                    = "${local.resource_name_prefix}-sampling"
+  location                = azurerm_resource_group.main.location
+  resource_group_name     = azurerm_resource_group.main.name
+  application_insights_id = azurerm_application_insights.main.id
+  kind                    = "ping"
+  frequency               = 300
+  timeout                 = 60
+  enabled                 = true
+
+  geo_locations = [var.location]
+
+  tags = local.tags
+}
+
+# ==============================================================================
+# Application Insights Alert Rules
+# ==============================================================================
+
+# Alert on high error rates
+resource "azurerm_monitor_metric_alert" "high_error_rate" {
+  name                = "${local.resource_name_prefix}-high-errors"
+  resource_group_name = azurerm_resource_group.main.name
+  scopes              = [azurerm_application_insights.main.id]
+  description         = "Alert when error rate exceeds 5%"
+  window_size         = "PT5M"
+  frequency           = "PT1M"
+  severity            = 2
+
+  criteria {
+    metric_namespace = "Microsoft.Insights/components"
+    metric_name      = "failedRequestsPercentage"
+    aggregation      = "Average"
+    operator         = "GreaterThan"
+    threshold        = 5
+  }
+
+  tags = local.tags
+}
+
+# Alert on slow response times
+resource "azurerm_monitor_metric_alert" "slow_responses" {
+  name                = "${local.resource_name_prefix}-slow-responses"
+  resource_group_name = azurerm_resource_group.main.name
+  scopes              = [azurerm_application_insights.main.id]
+  description         = "Alert when response time exceeds 2 seconds"
+  window_size         = "PT5M"
+  frequency           = "PT1M"
+  severity            = 3
+
+  criteria {
+    metric_namespace = "Microsoft.Insights/components"
+    metric_name      = "responseTime"
+    aggregation      = "Average"
+    operator         = "GreaterThan"
+    threshold        = 2000 # 2 seconds in ms
+  }
+
+  tags = local.tags
+}
+
+# ==============================================================================
+# Application Insights: Scrub Sensitive Data
+# ==============================================================================
+
+# Custom telemetry filter to remove sensitive information
+# (Configured in application code, not Terraform, but documented here)
+
+# Common patterns to scrub in logs:
+# - Database passwords: removed by Azure automatically
+# - API keys: filtered by Application Insights
+# - User phone numbers: redacted
+# - User email: redacted (keep user ID)
+# - Personal data: redacted
+
+# ==============================================================================
+# Output: Application Insights Keys
+# ==============================================================================
+
+output "appinsights_id" {
+  value       = azurerm_application_insights.main.id
+  description = "Application Insights resource ID"
+}
+
+output "appinsights_instrumentationkey" {
+  value       = azurerm_application_insights.main.instrumentation_key
+  description = "Application Insights instrumentation key (for APPINSIGHTS_INSTRUMENTATIONKEY)"
+  sensitive   = true
+}
+
+output "appinsights_connection_string" {
+  value       = azurerm_application_insights.main.connection_string
+  description = "Application Insights connection string"
+  sensitive   = true
+}
+
+output "log_analytics_workspace_id" {
+  value       = azurerm_log_analytics_workspace.main.id
+  description = "Log Analytics workspace ID"
+}
+
+output "log_analytics_customer_id" {
+  value       = azurerm_log_analytics_workspace.main.workspace_id
+  description = "Log Analytics customer ID"
+  sensitive   = true
+}

@@ -1,0 +1,128 @@
+# Example Terraform Variables
+# Copy this to terraform.tfvars and fill in your values
+
+# Azure subscription ID (required)
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# Deployment environment
+environment = "dev"  # dev, staging, prod
+
+# Region for all resources
+location = "eastus2"
+
+# Agent configuration
+agent_name = "ticketing-agent"
+
+# Resource group name (if not auto-generated)
+resource_group = "rg-ticketing-agent-dev"
+
+# ==============================================================================
+# Network Configuration
+# ==============================================================================
+
+vnet_address_space       = ["10.0.0.0/16"]
+database_subnet_prefix   = "10.0.1.0/24"
+agent_subnet_prefix      = "10.0.2.0/24"
+
+# ==============================================================================
+# PostgreSQL Configuration
+# ==============================================================================
+
+postgres_version         = "14"
+postgres_admin_username  = "postgres_admin"
+postgres_database_name   = "ticketing_agent"
+postgres_sku             = "B_Standard_B2s"  # B_Standard_B1ms, B_Standard_B2s, D2s_v3, etc.
+postgres_storage_mb      = 65536  # 64 GB
+backup_retention_days    = 7
+geo_redundant_backup     = true  # Set to false for dev to save costs
+enforce_ssl              = true
+
+# ==============================================================================
+# Key Vault Configuration
+# ==============================================================================
+
+keyvault_sku                = "standard"  # standard, premium
+keyvault_purge_on_delete    = false  # Set to true for dev; false (purge protection) for prod
+
+# ==============================================================================
+# Application Insights Configuration
+# ==============================================================================
+
+app_insights_retention_days = 30  # 30-730 days
+enable_audit_logging        = true  # Enable pgaudit for PostgreSQL
+
+# ==============================================================================
+# Network Security
+# ==============================================================================
+
+enable_private_endpoint     = true  # Keep true for security
+enable_row_level_security   = true  # Data isolation per user
+
+# ==============================================================================
+# Admin Users (for RBAC)
+# ==============================================================================
+
+# Azure AD object IDs of administrators (replace with your object IDs)
+admin_object_ids = [
+  "00000000-0000-0000-0000-000000000000"  # Your Azure AD user object ID
+]
+
+# ==============================================================================
+# Tags (applied to all resources)
+# ==============================================================================
+
+tags = {
+  Project    = "ticketing-agent"
+  Team       = "platform"
+  CostCenter = "engineering"
+  ManagedBy  = "terraform"
+}
+
+# ==============================================================================
+# Service Principal Configuration (optional)
+# ==============================================================================
+# Use service principal authentication for agent and/or Terraform provisioning
+# If not using service principal, managed identity will be used by default
+
+# Enable service principal authentication for agent (default: false)
+# When enabled, agent uses service principal credentials to access PostgreSQL and other Azure resources
+agent_service_principal_enabled = false
+
+# Service principal client ID (required if agent_service_principal_enabled = true)
+# This should be the application (client) ID of the service principal
+agent_service_principal_client_id = "00000000-0000-0000-0000-000000000000"
+
+# Service principal client secret (required if agent_service_principal_enabled = true)
+# WARNING: Never commit this to version control! Use environment variable or external secret management
+# Set via environment variable: TF_VAR_agent_service_principal_client_secret
+agent_service_principal_client_secret = "NEVER_COMMIT_SECRETS_HERE"
+
+# ==============================================================================
+# INSTRUCTIONS
+# ==============================================================================
+
+# 1. Get your Azure subscription ID:
+#    az account show --query id -o tsv
+#
+# 2. Get your Azure AD user object ID:
+#    az ad signed-in-user show --query id -o tsv
+#
+# 3. Update the values above with your information
+#
+# 4. Save this file as: terraform.tfvars
+#
+# 5. Initialize Terraform:
+#    bash infra/scripts/init.sh dev
+#
+# 6. Plan deployment:
+#    bash infra/scripts/plan.sh dev
+#
+# 7. Apply deployment:
+#    bash infra/scripts/apply.sh dev terraform.plan
+#
+# 8. Initialize database schema:
+#    bash infra/scripts/setup-database.sh (create this script)
+#
+# 9. Configure Foundry hosted agent with outputs from terraform apply
+#
+# See infra/README.md for more details
