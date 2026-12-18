@@ -33,7 +33,7 @@ resource "azurerm_application_insights" "main" {
 # Availability test to monitor agent endpoint (configure URL after deployment)
 resource "azurerm_application_insights_web_test" "agent_health" {
   name                    = "${local.resource_name_prefix}-agent-health"
-  location                = "East US"  # Web Test locations are limited; use nearest supported location
+  location                = azurerm_resource_group.main.location  # Must match Application Insights location
   resource_group_name     = azurerm_resource_group.main.name
   application_insights_id = azurerm_application_insights.main.id
   kind                    = "ping"

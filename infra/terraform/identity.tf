@@ -193,7 +193,11 @@ resource "azurerm_role_assignment" "admin_postgres_admin" {
 # ==============================================================================
 
 # Explicitly deny certain risky operations
+# NOTE: For development, this lock is disabled to allow infrastructure modifications.
+# For production, enable it to prevent accidental deletion.
+# Lock level options: "CanNotDelete" (block deletions), "CanNotModify" (block all changes)
 resource "azurerm_management_lock" "resource_group" {
+  count      = var.environment == "prod" ? 1 : 0  # Only for production
   name       = "${local.resource_name_prefix}-delete-lock"
   scope      = azurerm_resource_group.main.id
   lock_level = "CanNotDelete"

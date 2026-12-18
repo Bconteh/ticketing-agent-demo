@@ -107,8 +107,15 @@ agent_service_principal_client_secret = "NEVER_COMMIT_SECRETS_HERE"
 
 # Your public IP address (for local Terraform access to Key Vault)
 # Get it with: curl -s https://api.ipify.org
-# Leave empty to skip firewall whitelisting (not recommended for local dev)
-client_ip_address = ""  # e.g., "67.243.115.113"
+#
+# In development (environment = "dev"):
+#   - Leave empty to allow all IPs (network_acls.default_action = "Allow")
+#   - Set to your IP to restrict access to only your machine
+#
+# In production:
+#   - Must set this to restrict Key Vault access
+#   - Multiple IPs: ["1.2.3.4", "5.6.7.8"]
+client_ip_address = ""  # Leave empty for dev, or set to your IP: "67.243.115.113"
 
 # ==============================================================================
 # INSTRUCTIONS

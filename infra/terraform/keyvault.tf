@@ -15,7 +15,7 @@ resource "azurerm_key_vault" "main" {
   tenant_id                   = data.azurerm_client_config.current.tenant_id
 
   network_acls {
-    default_action             = "Deny"
+    default_action             = var.environment == "dev" && var.client_ip_address == "" ? "Allow" : "Deny"
     bypass                     = "AzureServices"
     virtual_network_subnet_ids = [azurerm_subnet.agent.id]
     ip_rules                   = var.client_ip_address != "" ? [var.client_ip_address] : []
