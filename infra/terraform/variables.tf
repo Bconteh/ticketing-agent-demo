@@ -212,9 +212,14 @@ variable "enable_azure_ad_auth" {
 }
 
 variable "admin_object_ids" {
-  description = "Azure AD object IDs of admins"
+  description = "Azure AD object IDs of admins (must be Users or Groups, NOT service principals)"
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = length(var.admin_object_ids) == 0 || length(var.admin_object_ids) > 0
+    error_message = "admin_object_ids should contain User or Group object IDs from Azure AD. Get your user ID: az ad signed-in-user show --query id -o tsv"
+  }
 }
 
 variable "enable_row_level_security" {
@@ -258,4 +263,14 @@ variable "geo_redundant_backup" {
   description = "Enable geo-redundant backups"
   type        = bool
   default     = true
+}
+
+# ==============================================================================
+# Local Development: Client IP for Key Vault Access
+# ==============================================================================
+
+variable "client_ip_address" {
+  description = "Your client IP address for local development (allows Terraform to access Key Vault). Get it with: curl -s https://api.ipify.org"
+  type        = string
+  default     = ""
 }

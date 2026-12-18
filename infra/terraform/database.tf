@@ -25,8 +25,9 @@ resource "azurerm_postgresql_flexible_server" "main" {
   }
 
   # Network security
-  delegated_subnet_id = azurerm_subnet.database.id
-  private_dns_zone_id = azurerm_private_dns_zone.postgres.id
+  delegated_subnet_id      = azurerm_subnet.database.id
+  private_dns_zone_id      = azurerm_private_dns_zone.postgres.id
+  public_network_access_enabled = false # Disable public access when using private endpoint
 
   # Azure AD authentication enabled for managed identity
   authentication {

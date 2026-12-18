@@ -27,47 +27,65 @@
 # Azure AD Groups for Role-Based Access Control
 # ==============================================================================
 
-# Support Agents Group
-resource "azuread_group" "support_agents" {
-  display_name     = "${local.resource_name_prefix}-support-agents"
-  owners           = [data.azurerm_client_config.current.object_id]
-  security_enabled = true
-  mail_enabled     = false
-}
+# NOTE: Creating Azure AD groups requires Application.ReadWrite.All permission
+# on the Azure AD application. If you get "Insufficient privileges" error:
+#
+# Option 1: Grant the service principal Application.ReadWrite.All in Azure Portal
+#   - Go to Azure Portal > Azure Active Directory > App registrations
+#   - Find the app registration for your service principal
+#   - API permissions > Add a permission > Microsoft Graph > Application > Application.ReadWrite.All
+#   - Grant admin consent
+#
+# Option 2: Disable groups (set enable_azure_ad_groups = false in terraform.tfvars)
+#   and create groups manually in Azure AD Portal, then update the code to reference them
+#
+# For now, groups are commented out. Enable them once the service principal
+# has the required permissions.
 
-# Ticket Reviewers Group (approval authority)
-resource "azuread_group" "ticket_reviewers" {
-  display_name     = "${local.resource_name_prefix}-ticket-reviewers"
-  owners           = [data.azurerm_client_config.current.object_id]
-  security_enabled = true
-  mail_enabled     = false
-}
+# # Support Agents Group
+# resource "azuread_group" "support_agents" {
+#   display_name     = "${local.resource_name_prefix}-support-agents"
+#   owners           = [data.azurerm_client_config.current.object_id]
+#   security_enabled = true
+#   mail_enabled     = false
+# }
 
-# System Administrators Group
-resource "azuread_group" "admins" {
-  display_name     = "${local.resource_name_prefix}-admins"
-  owners           = [data.azurerm_client_config.current.object_id]
-  security_enabled = true
-  mail_enabled     = false
-}
+# # Ticket Reviewers Group (approval authority)
+# resource "azuread_group" "ticket_reviewers" {
+#   display_name     = "${local.resource_name_prefix}-ticket-reviewers"
+#   owners           = [data.azurerm_client_config.current.object_id]
+#   security_enabled = true
+#   mail_enabled     = false
+# }
+
+# # System Administrators Group
+# resource "azuread_group" "admins" {
+#   display_name     = "${local.resource_name_prefix}-admins"
+#   owners           = [data.azurerm_client_config.current.object_id]
+#   security_enabled = true
+#   mail_enabled     = false
+# }
 
 # ==============================================================================
 # RBAC: Role Assignments for Users
 # ==============================================================================
 
-# Support agents can read tickets and create runs
-resource "azurerm_role_assignment" "agents_read_tickets" {
-  scope                = azurerm_resource_group.main.id
-  role_definition_name = "Reader"
-  principal_id         = azuread_group.support_agents.object_id
-}
+# NOTE: Uncomment these once the groups above are created
+# (or replace group.support_agents.object_id with manually-created group ID)
 
-# Reviewers can approve runs (via API, not direct database access)
-resource "azurerm_role_assignment" "reviewers_read_runs" {
-  scope                = azurerm_resource_group.main.id
-  role_definition_name = "Reader"
-  principal_id         = azuread_group.ticket_reviewers.object_id
-}
+# # Support agents can read tickets and create runs
+# resource "azurerm_role_assignment" "agents_read_tickets" {
+#   scope                = azurerm_resource_group.main.id
+#   role_definition_name = "Reader"
+#   principal_id         = azuread_group.support_agents.object_id
+# }
+
+# # Reviewers can approve runs (via API, not direct database access)
+# resource "azurerm_role_assignment" "reviewers_read_runs" {
+#   scope                = azurerm_resource_group.main.id
+#   role_definition_name = "Reader"
+#   principal_id         = azuread_group.ticket_reviewers.object_id
+# }
 
 # ==============================================================================
 # Application Roles in Azure AD
@@ -123,20 +141,23 @@ resource "azurerm_role_assignment" "reviewers_read_runs" {
 # Output: Azure AD Configuration
 # ==============================================================================
 
-output "support_agents_group_id" {
-  value       = azuread_group.support_agents.object_id
-  description = "Azure AD group ID for support agents"
-}
+# NOTE: Outputs for Azure AD groups commented out because groups are not created
+# by Terraform. Enable once groups are manually created or Terraform has permission.
 
-output "ticket_reviewers_group_id" {
-  value       = azuread_group.ticket_reviewers.object_id
-  description = "Azure AD group ID for ticket reviewers"
-}
+# output "support_agents_group_id" {
+#   value       = azuread_group.support_agents.object_id
+#   description = "Azure AD group ID for support agents"
+# }
 
-output "admins_group_id" {
-  value       = azuread_group.admins.object_id
-  description = "Azure AD group ID for system administrators"
-}
+# output "ticket_reviewers_group_id" {
+#   value       = azuread_group.ticket_reviewers.object_id
+#   description = "Azure AD group ID for ticket reviewers"
+# }
+
+# output "admins_group_id" {
+#   value       = azuread_group.admins.object_id
+#   description = "Azure AD group ID for system administrators"
+# }
 
 # ==============================================================================
 # Manual Steps for Azure AD Configuration

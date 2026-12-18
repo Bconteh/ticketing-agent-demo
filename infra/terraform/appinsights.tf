@@ -6,7 +6,7 @@ resource "azurerm_log_analytics_workspace" "main" {
   name                = "${local.resource_name_prefix}-law"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
-  sku                 = var.environment == "prod" ? "PerGB2018" : "Free"
+  sku                 = var.environment == "prod" ? "PerGB2018" : "PerGB2018"
   retention_in_days   = var.app_insights_retention_days
 
   daily_quota_gb = var.environment == "prod" ? -1 : 0.5 # Unlimited for prod, 500MB/day for dev

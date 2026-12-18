@@ -145,7 +145,6 @@ resource "azurerm_role_definition" "agent_minimal" {
       "Microsoft.Insights/MetricDefinitions/read",
       "Microsoft.Insights/Metrics/read",
       "Microsoft.DBforPostgreSQL/flexibleServers/read",
-      "Microsoft.DBforPostgreSQL/flexibleServers/connect/action",
     ]
 
     not_actions = []

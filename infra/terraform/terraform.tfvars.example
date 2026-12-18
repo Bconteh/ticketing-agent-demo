@@ -98,6 +98,15 @@ agent_service_principal_client_id = "00000000-0000-0000-0000-000000000000"
 agent_service_principal_client_secret = "NEVER_COMMIT_SECRETS_HERE"
 
 # ==============================================================================
+# Local Development: Client IP for Key Vault Access
+# ==============================================================================
+
+# Your public IP address (for local Terraform access to Key Vault)
+# Get it with: curl -s https://api.ipify.org
+# Leave empty to skip firewall whitelisting (not recommended for local dev)
+client_ip_address = ""  # e.g., "67.243.115.113"
+
+# ==============================================================================
 # INSTRUCTIONS
 # ==============================================================================
 
@@ -107,22 +116,25 @@ agent_service_principal_client_secret = "NEVER_COMMIT_SECRETS_HERE"
 # 2. Get your Azure AD user object ID:
 #    az ad signed-in-user show --query id -o tsv
 #
-# 3. Update the values above with your information
+# 3. Get your public IP address (for client_ip_address):
+#    curl -s https://api.ipify.org
 #
-# 4. Save this file as: terraform.tfvars
+# 4. Update the values above with your information
 #
-# 5. Initialize Terraform:
+# 5. Save this file as: terraform.tfvars
+#
+# 6. Initialize Terraform:
 #    bash infra/scripts/init.sh dev
 #
-# 6. Plan deployment:
+# 7. Plan deployment:
 #    bash infra/scripts/plan.sh dev
 #
-# 7. Apply deployment:
+# 8. Apply deployment:
 #    bash infra/scripts/apply.sh dev terraform.plan
 #
-# 8. Initialize database schema:
+# 9. Initialize database schema:
 #    bash infra/scripts/setup-database.sh (create this script)
 #
-# 9. Configure Foundry hosted agent with outputs from terraform apply
+# 10. Configure Foundry hosted agent with outputs from terraform apply
 #
 # See infra/README.md for more details

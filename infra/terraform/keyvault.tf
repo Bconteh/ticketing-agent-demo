@@ -2,7 +2,9 @@
 # Never commit secrets to code; always use Key Vault or managed identity
 
 resource "azurerm_key_vault" "main" {
-  name                        = "${local.resource_name_prefix}-kv-${random_string.suffix.result}"
+  # Key Vault name must be 3-24 chars, alphanumeric and dashes only
+  # Format: env-agent-suffix (e.g., dev-tick-abc123, prod-tkt-xyz789)
+  name                        = "${substr(var.environment, 0, 3)}-${substr(var.agent_name, 0, 4)}-${random_string.suffix.result}"
   location                    = azurerm_resource_group.main.location
   resource_group_name         = azurerm_resource_group.main.name
   enabled_for_disk_encryption = true
@@ -16,6 +18,7 @@ resource "azurerm_key_vault" "main" {
     default_action             = "Deny"
     bypass                     = "AzureServices"
     virtual_network_subnet_ids = [azurerm_subnet.agent.id]
+    ip_rules                   = var.client_ip_address != "" ? [var.client_ip_address] : []
   }
 
   tags = local.tags
@@ -75,7 +78,7 @@ resource "azurerm_private_endpoint" "keyvault" {
 
 # Private DNS Record for Key Vault
 resource "azurerm_private_dns_a_record" "keyvault" {
-  name                = azurerm_key_vault.main.name
+  name                = lower(azurerm_key_vault.main.name)
   zone_name           = azurerm_private_dns_zone.keyvault.name
   resource_group_name = azurerm_resource_group.main.name
   ttl                 = 300
