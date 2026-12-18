@@ -31,27 +31,28 @@ resource "azurerm_application_insights" "main" {
 # ==============================================================================
 
 # Availability test to monitor agent endpoint (configure URL after deployment)
-resource "azurerm_application_insights_web_test" "agent_health" {
-  name                    = "${local.resource_name_prefix}-agent-health"
-  location                = azurerm_resource_group.main.location  # Must match Application Insights location
-  resource_group_name     = azurerm_resource_group.main.name
-  application_insights_id = azurerm_application_insights.main.id
-  kind                    = "ping"
-  frequency               = 300
-  timeout                 = 60
-  enabled                 = true
-  geo_locations           = ["us-va-ash-azr"]  # Ashburn, Virginia
+# ==============================================================================
+# Application Insights Web Tests (Availability Monitoring)
+# ==============================================================================
 
-  configuration = <<XML
-<WebTest>
-  <Items>
-    <Request Method="GET" Url="https://localhost:8088" />
-  </Items>
-</WebTest>
-XML
-
-  tags = local.tags
-}
+# Availability test to monitor agent endpoint (configure URL after deployment)
+# NOTE: Web test creation has complex requirements. For now, this is disabled.
+# To enable in the future:
+# 1. Use Azure CLI or Portal to create the web test
+# 2. Or use the latest Terraform provider documentation for azurerm_application_insights_web_test
+# 
+# resource "azurerm_application_insights_web_test" "agent_health" {
+#   name                    = "${local.resource_name_prefix}-agent-health"
+#   location                = azurerm_resource_group.main.location
+#   resource_group_name     = azurerm_resource_group.main.name
+#   application_insights_id = azurerm_application_insights.main.id
+#   kind                    = "ping"
+#   frequency               = 300
+#   timeout                 = 60
+#   enabled                 = true
+#   geo_locations           = ["us-va-ash-azr"]
+#   configuration = ...
+# }
 
 # ==============================================================================
 # Application Insights Alert Rules

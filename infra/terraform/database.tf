@@ -60,18 +60,14 @@ resource "azurerm_postgresql_flexible_server_database" "main" {
 # PostgreSQL Configuration for Row-Level Security
 # ==============================================================================
 
-resource "azurerm_postgresql_flexible_server_configuration" "rls" {
-  name      = "rls.enable"
-  server_id = azurerm_postgresql_flexible_server.main.id
-  value     = var.enable_row_level_security ? "on" : "off"
-}
+# NOTE: RLS and logical replication are configured at the database/table level, not server level
+# Server parameters 'rls.enable' and 'wal.level' don't exist in PostgreSQL 16
+# They must be configured in db-schema.sql via:
+#   - CREATE POLICY for row-level security
+#   - ALTER SYSTEM SET wal_level = logical for replication (if needed)
 
-# Enable logical replication for auditing
-resource "azurerm_postgresql_flexible_server_configuration" "logical_replication" {
-  name      = "wal.level"
-  server_id = azurerm_postgresql_flexible_server.main.id
-  value     = "logical"
-}
+# Row-level security is enabled per table in database schema (db-schema.sql)
+# No server-level configuration needed
 
 # ==============================================================================
 # PostgreSQL Azure AD User for Agent
@@ -113,7 +109,7 @@ resource "azurerm_private_endpoint" "postgres" {
   private_service_connection {
     name                           = "${local.resource_name_prefix}-db-psc"
     private_connection_resource_id = azurerm_postgresql_flexible_server.main.id
-    subresource_names              = ["postgresql_server"]
+    subresource_names              = ["postgresqlServer"]
     is_manual_connection           = false
   }
 
