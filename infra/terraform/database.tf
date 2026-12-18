@@ -234,7 +234,7 @@ output "agent_env_vars" {
     AUTHENTICATION_METHOD          = "managed-identity"
   }
   description = "Environment variables for the hosted agent. Uses either managed identity or service principal depending on agent_service_principal_enabled."
-  sensitive   = false
+  sensitive   = true
 }
 
 output "agent_env_vars_connection_info" {
