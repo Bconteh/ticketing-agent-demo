@@ -27,7 +27,9 @@ resource "azurerm_postgresql_flexible_server" "main" {
   }
 
   # Network security
-  delegated_subnet_id      = azurerm_subnet.database.id
+  # Note: Delegated subnet requires private DNS zone
+  # If enable_private_endpoint = false, we use public access + firewall instead
+  delegated_subnet_id      = var.enable_private_endpoint ? azurerm_subnet.database.id : null
   private_dns_zone_id      = var.enable_private_endpoint ? azurerm_private_dns_zone.postgres.id : null
   public_network_access_enabled = !var.enable_private_endpoint  # Allow public access if no private endpoint
 
