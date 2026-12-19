@@ -55,7 +55,7 @@ enable_audit_logging        = true  # Enable pgaudit for PostgreSQL
 # Network Security
 # ==============================================================================
 
-enable_private_endpoint     = true  # Keep true for security
+enable_private_endpoint     = false  # Set to false for existing servers that don't support PE; true for new servers
 enable_row_level_security   = true  # Data isolation per user
 
 # ==============================================================================

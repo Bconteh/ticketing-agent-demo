@@ -28,8 +28,8 @@ resource "azurerm_postgresql_flexible_server" "main" {
 
   # Network security
   delegated_subnet_id      = azurerm_subnet.database.id
-  private_dns_zone_id      = azurerm_private_dns_zone.postgres.id
-  public_network_access_enabled = false # Disable public access when using private endpoint
+  private_dns_zone_id      = var.enable_private_endpoint ? azurerm_private_dns_zone.postgres.id : null
+  public_network_access_enabled = !var.enable_private_endpoint  # Allow public access if no private endpoint
 
   # Azure AD authentication enabled for managed identity
   authentication {
@@ -48,12 +48,6 @@ resource "azurerm_postgresql_flexible_server" "main" {
   tags = local.tags
 
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
-
-  # Ignore zone changes - let Azure manage zone assignment during HA transitions
-  # This prevents "zone can only be changed when exchanged with standby_availability_zone" errors
-  lifecycle {
-    ignore_changes = [zone]
-  }
 }
 
 # Default database
@@ -108,7 +102,21 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ag
 }
 
 # Private Endpoint for PostgreSQL
+# NOTE: This requires the PostgreSQL server to be created with private endpoint support.
+# If you get "PrivateEndpointFeatureNotSupportedOnServer" error, it means the existing
+# server was created before subnet delegation was added.
+# 
+# To fix:
+# 1. Option A: Destroy and recreate the PostgreSQL server
+#    terraform destroy -target=azurerm_postgresql_flexible_server.main -auto-approve
+#    terraform apply tfplan
+#
+# 2. Option B: Disable private endpoints and use firewall rules instead
+#    Set enable_private_endpoint = false in terraform.tfvars
+#
+# Private endpoints are recommended for production but optional for development.
 resource "azurerm_private_endpoint" "postgres" {
+  count               = var.enable_private_endpoint ? 1 : 0
   name                = "${local.resource_name_prefix}-db-pep"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
