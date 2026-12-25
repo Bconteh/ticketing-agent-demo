@@ -43,6 +43,9 @@ azd provision
 ### Run the agent locally
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+
 pip install .
 pip install uv
 azd ai agent run

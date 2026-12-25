@@ -48,5 +48,5 @@ services:
               sku:
                 capacity: 10
                 name: GlobalStandard
-        endpoint: https://ticketing-agent-demo.services.ai.azure.com/api/projects/ticketing-agent-demo-proj
+        # Without an endpoint, azd provision manages the Foundry account and project.
         host: azure.ai.project

@@ -221,7 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-.azure
+.azure_bck
 
 # Terraform
 *.tfstate

@@ -17,3 +17,25 @@ dependencies = [
     # Utilities
     "python-dotenv>=1.0.0",
 ]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = [
+    "agent_roles",
+    "agents",
+    "config",
+    "demo",
+    "engine",
+    "main",
+    "memory",
+    "models",
+    "observability",
+    "orchestration",
+    "orchestration_v2",
+    "orchestrator",
+    "persistence",
+    "tools",
+]

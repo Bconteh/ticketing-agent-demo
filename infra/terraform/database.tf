@@ -147,6 +147,15 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
   end_ip_address   = "0.0.0.0"
 }
 
+# Allow local development client IP
+resource "azurerm_postgresql_flexible_server_firewall_rule" "client_ip" {
+  count            = var.enable_private_endpoint || var.client_ip_address == "" ? 0 : 1
+  name             = "allow-client-${replace(var.client_ip_address, ".", "-")}"
+  server_id        = azurerm_postgresql_flexible_server.main.id
+  start_ip_address = var.client_ip_address
+  end_ip_address   = var.client_ip_address
+}
+
 # ==============================================================================
 # PostgreSQL Server Parameters for Security
 # ==============================================================================
