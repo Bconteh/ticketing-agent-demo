@@ -230,3 +230,5 @@ __marimo__/
 .terraform.lock.hcl
 *.tfvars
 !terraform.tfvars.example
+**/.terraform/*
+
